@@ -1,70 +1,68 @@
-# Krokodílí ústav – simulácia inferenčného útoku
+# Krokodili ustav – simulacia inferencneho utoku
 
-Jednoduchá aplikácia správy krokodílieho ústavu. Zoznam krokodílov je verejný. Údaje o zamestnancoch sú dôverné a stĺpec `plat` sa nesmie zobraziť priamo. Používateľ môže získať iba agregácie (počet, priemer, súčet). Aplikácia ukazuje, ako sa z nich dá odvodiť plat konkrétnej osoby, a ako tomu zabrániť.
+Jednoducha aplikacia spravy krokodilieho ustavu. Zoznam krokodilov je verejny. Udaje o zamestnancoch su doverne a stlpec `plat` sa nesmie zobrazit priamo. Pouzivatel moze ziskat iba agregacie (pocet, priemer, sucet). Aplikacia ukazuje, ako sa z nich da odvodit plat konkretnej osoby, a ako tomu zabranit.
 
-Používa iba štandardnú knižnicu Pythonu 3.10+. Nemá externé závislosti a server počúva len na `127.0.0.1`.
+Pouziva iba standardnu kniznicu Pythonu 3.10+. Nema externe zavislosti a server pocuva len na `127.0.0.1`.
 
-## Súbory
+## Subory
 
-| Súbor | Obsah |
+| Subor | Obsah |
 |---|---|
-| `db.py` | SQLite in-memory databáza: tabuľka `zamestnanci` (41 záznamov) a `krokodily` (15 záznamov) |
-| `api.py` | Povolené agregácie, zákaz priameho dotazu na plat, 4 ochrany |
-| `attack.py` | Inferenčný útok a experiment v 6 konfiguráciách |
-| `server.py` | Webové rozhranie |
+| `db.py` | SQLite in-memory databaza: tabulka `zamestnanci` (32 zaznamov) a `krokodily` (15 zaznamov) |
+| `api.py` | Povolene agregacie, zakaz priameho dotazu na plat, 4 ochrany |
+| `attack.py` | Inferencny utok a experiment v 6 konfiguraciach |
+| `server.py` | Maly server, vracia data (JSON) |
+| `index.html` | Webova stranka: vyhladavanie krokodilov, statistiky, utok |
 
 ## Spustenie
 
 ```
-python attack.py     # útok vo výpise v konzole (úlohy 4, 5, 7)
+python attack.py     # utok vo vypise v konzole (ulohy 4, 5, 7)
 python server.py     # web: http://127.0.0.1:8000
 ```
 
-Stránky:
-- `/` – prehľadávanie krokodílov podľa mena alebo druhu (úvodná stránka)
-- `/statistiky` – formulár pre agregačné dotazy, s prepínačom „Bez ochrany / S ochranou“
-- `/utok` – automaticky spustený útok vo všetkých konfiguráciách
+Stranka ma tri casti pod sebou: vyhladavanie krokodilov, formular pre agregacne dotazy (s prepinacom „Bez ochrany / S ochranou“) a tlacidlo, ktore spusti utok vo vsetkych konfiguraciach.
 
-## Čo sa simuluje
+## Co sa simuluje
 
-**Cieľ:** Ing. Viliam Gator, oddelenie Výskum, 63 rokov. Je to najstarší zamestnanec v databáze. Jeho plat je 4200 €, ale útočník ho nepozná.
+**Ciel:** Ing. Viliam Gator, oddelenie Vyskum, 63 rokov. Je to najstarsi zamestnanec v databaze. Jeho plat je 4200 €, ale utocnik ho nepozna.
 
-**Útok (differencing):** útočník pozná oddelenie a vek cieľa. Položí štyri povolené dotazy:
+**Utok (differencing):** utocnik pozna oddelenie a vek ciela. Polozi styri povolene dotazy:
 
-1. `SUM(plat)` pre oddelenie Výskum
-2. `SUM(plat)` pre oddelenie Výskum a vek ≤ 62
-3. `COUNT(*)` pre oddelenie Výskum
-4. `COUNT(*)` pre oddelenie Výskum a vek ≤ 62
+1. `SUM(plat)` pre oddelenie Vyskum
+2. `SUM(plat)` pre oddelenie Vyskum a vek ≤ 62
+3. `COUNT(*)` pre oddelenie Vyskum
+4. `COUNT(*)` pre oddelenie Vyskum a vek ≤ 62
 
-Z rozdielu počtov (11 − 10 = 1) vie, že skupiny sa líšia práve jednou osobou. Rozdiel súčtov je potom jej plat: 42 960 − 38 760 = **4 200 €**.
+Z rozdielu poctov (9 − 8 = 1) vie, ze skupiny sa lisia prave jednou osobou. Rozdiel suctov je potom jej plat: 33 400 − 29 200 = **4 200 €**.
 
-## Ako to skúsiť ručne na webe
+## Ako to skusit rucne na webe
 
-1. Otvor `/statistiky`, vyber „Súčet platov“, oddelenie „Výskum“, režim „Bez ochrany“ a klikni na „Spýtať sa“.
-2. Zopakuj dotaz s „vek do“ = 62 a odpočítaj oba výsledky.
-3. Vyber „Plat (zakázané)“ a dostaneš odmietnutie.
-4. Prepni na „S ochranou“ a zopakuj kroky 1 a 2. Druhý dotaz sa zamietne.
+1. V casti Statistiky zamestnancov vyber „Sucet platov“, oddelenie „Vyskum“, rezim „Bez ochrany“ a klikni na „Spytat sa“.
+2. Zopakuj dotaz s „vek do“ = 62 a odpocitaj oba vysledky.
+3. Vyber „Plat (zakazane)“ a dostanes odmietnutie.
+4. Prepni na „S ochranou“ a zopakuj kroky 1 a 2. Druhy dotaz sa zamietne.
 
-Pozn.: režim „S ochranou“ si pamätá históriu dotazov, kým beží server. Ak chceš začať odznova, reštartuj `server.py`.
+Pozn.: rezim „S ochranou“ si pamata historiu dotazov, kym bezi server. Ak chces zacat odznova, restartuj `server.py`.
 
-## Ochranné opatrenia (`api.py`)
+## Ochranne opatrenia (`api.py`)
 
-| Ochrana | Čo robí |
+| Ochrana | Co robi |
 |---|---|
-| Minimálna veľkosť skupiny (k=5) | Zamietne dotaz, ktorý by zahŕňal menej ako 5 osôb. Skupiny s jednou osobou sú zakázané vždy. |
-| Obmedzenie podobných dotazov | Zamietne dotaz, ak sa jeho množina riadkov líši od už zodpovedaného dotazu o menej ako 3 osoby. |
-| Zaokrúhľovanie | Výsledky sa zaokrúhlia na násobok 500 €. |
-| Náhodný šum | K súčtom a priemerom sa pridá náhodný šum, ktorý generuje `SystemRandom`. Opakovaný identický dotaz vráti uloženú odpoveď, takže šum sa nedá spriemerovať. |
+| Minimalna velkost skupiny (k=5) | Zamietne dotaz, ktory by zahrnal menej ako 5 osob. Skupiny s jednou osobou su zakazane vzdy. |
+| Obmedzenie podobnych dotazov | Zamietne dotaz, ak sa jeho mnozina riadkov lisi od uz zodpovedaneho dotazu o menej ako 3 osoby. |
+| Zaokruhlovanie | Vysledky sa zaokruhlia na nasobok 500 €. |
+| Nahodny sum | K suctom a priemerom sa prida nahodny sum. Opakovany identicky dotaz vrati ulozenu odpoved, takze sum sa neda spriemerovat. |
 
-## Výsledky experimentu (úloha 7)
+## Vysledky experimentu (uloha 7)
 
-| Konfigurácia | Výsledok útoku | Vysvetlenie |
+| Konfiguracia | Vysledok utoku | Vysvetlenie |
 |---|---|---|
-| Bez ochrany | Úspešný, presne 4200 € | Rozdiel dvoch súčtov izoluje jednu osobu. |
-| Iba min. veľkosť skupiny | **Stále úspešný** | Obe skupiny majú ≥ 10 členov, takže prejdú. Líšia sa však o jedného človeka. Táto ochrana sama nestačí. |
-| Obmedzenie podobných dotazov | Zablokovaný | Druhý dotaz sa líši od prvého o 1 osobu, preto sa zamietne. |
-| Zaokrúhľovanie na 500 € | Čiastočne úspešný, odhad 4000 € | Útočník dostane len hrubý odhad s chybou rádovo stovky eur. |
-| Náhodný šum ±1500 € | Neúspešný, odhad nepoužiteľný | Chyba šumu je väčšia ako plat jednej osoby. |
-| Všetky ochrany spolu | Zablokovaný | Zasiahne najmä obmedzenie podobných dotazov. |
+| Bez ochrany | Uspesny, presne 4200 € | Rozdiel dvoch suctov izoluje jednu osobu. |
+| Iba min. velkost skupiny | **Stale uspesny** | Obe skupiny maju ≥ 8 clenov, takze prejdu. Lisia sa vsak o jedneho cloveka. Tato ochrana sama nestaci. |
+| Obmedzenie podobnych dotazov | Zablokovany | Druhy dotaz sa lisi od prveho o 1 osobu, preto sa zamietne. |
+| Zaokruhlovanie na 500 € | Ciastocne uspesny, odhad 4500 € | Utocnik dostane len hruby odhad s chybou radovo stovky eur. |
+| Nahodny sum ±1500 € | Neuspesny, odhad nepouzitelny | Sum je vacsi nez plat jednej osoby, takze rozdiel je nespolahlivy. |
+| Vsetky ochrany spolu | Zablokovany | Zasiahne najma obmedzenie podobnych dotazov. |
 
-**Funguje útok po zapnutí ochrany?** Závisí od ochrany. Samotná minimálna veľkosť skupiny ho nezastaví, lebo sa zameriava na malé skupiny, kým útok využíva rozdiel dvoch veľkých skupín. Obmedzenie podobných dotazov ho zastaví úplne. Zaokrúhľovanie a šum ho neblokujú, ale znehodnotia výsledok. Spolu poskytujú vrstvenú ochranu. Žiadna z nich však nie je dokonalá. Útočník môže napríklad skúsiť rôzne kombinácie filtrov, ktoré sa od seba líšia o ≥ 3 osoby. Preto sa v praxi používa aj limit počtu dotazov alebo diferenciálna súkromnosť.
+**Funguje utok po zapnuti ochrany?** Zavisi od ochrany. Samotna minimalna velkost skupiny ho nezastavi, lebo sa zameriava na male skupiny, kym utok vyuziva rozdiel dvoch velkych skupin. Obmedzenie podobnych dotazov ho zastavi uplne. Zaokruhlovanie a sum ho neblokuju, ale znehodnotia vysledok. Spolu poskytuju vrstvenu ochranu. Ziadna z nich vsak nie je dokonala. Utocnik moze napriklad skusit rozne kombinacie filtrov, ktore sa od seba lisia o ≥ 3 osoby. Preto sa v praxi pouziva aj limit poctu dotazov alebo diferencialna sukromnost.

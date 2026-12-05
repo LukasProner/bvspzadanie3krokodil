@@ -1,7 +1,7 @@
-"""Povolené agregačné dotazy nad tabuľkou zamestnanci + ochranné opatrenia.
+"""Povolene agregacne dotazy nad tabulkou zamestnanci a ochranne opatrenia.
 
-Stĺpec `plat` sa nikdy nevracia priamo. Povolené sú iba count / avg / sum
-s filtrami oddelenie, vek_od, vek_do (allowlist, žiadne surové SQL od používateľa).
+Plat sa nikdy nevracia priamo, len count / avg / sum s filtrami
+oddelenie, vek_od a vek_do.
 """
 import random
 from dataclasses import dataclass
@@ -9,52 +9,48 @@ from dataclasses import dataclass
 from db import ODDELENIA
 
 FUNKCIE = ("count", "avg", "sum")
-ZAKLADNA_MIN_SKUPINA = 2   # skupina s 1 osobou = priamy únik platu, zakázané vždy
-MIN_ROZDIEL_DOTAZOV = 3    # ochrana "obmedzenie podobných dotazov"
-
-_rng = random.SystemRandom()
+ZAKLADNA_MIN_SKUPINA = 2   # skupina s jednou osobou by prezradila jej plat, takze vzdy zakazana
+MIN_ROZDIEL_DOTAZOV = 3    # o kolko ludi sa musi novy dotaz lisit od starsich
 
 
 class QueryError(Exception):
-    """Dotaz bol zamietnutý (správa je bezpečná na zobrazenie používateľovi)."""
+    pass
 
 
-@dataclass(frozen=True)
+@dataclass
 class Ochrana:
-    min_skupina: int = 0                  # 0 = vypnuté; inak minimálna veľkosť skupiny k
-    obmedzenie_podobnych: bool = False    # zamietne dotazy takmer zhodné s predchádzajúcimi
-    zaokruhlenie: int = 0                 # 0 = vypnuté; zaokrúhli na násobok (napr. 500)
-    sum_noise: float = 0                  # 0 = vypnuté; amplitúda náhodného šumu v € pre súčet
+    min_skupina: int = 0                  # 0 = vypnute
+    obmedzenie_podobnych: bool = False
+    zaokruhlenie: int = 0                 # 0 = vypnute, inak zaokruhli na nasobok (napr. 500)
+    sum_noise: float = 0                  # 0 = vypnute, inak amplituda sumu v €
 
 
 PLNA_OCHRANA = Ochrana(min_skupina=5, obmedzenie_podobnych=True, zaokruhlenie=500, sum_noise=1500)
 
 
 def _vek(hodnota):
-    if hodnota is None:
-        return None
-    if isinstance(hodnota, bool) or not isinstance(hodnota, int) or not 0 <= hodnota <= 150:
-        raise QueryError("Neplatný vek.")
+    if hodnota is not None and not 0 <= hodnota <= 150:
+        raise QueryError("Neplatny vek.")
     return hodnota
 
 
 class AggregateAPI:
-    def __init__(self, conn, ochrana=Ochrana()):
+    def __init__(self, conn, ochrana=None):
         self._conn = conn
-        self._ochrana = ochrana
+        self._ochrana = ochrana or Ochrana()
         self.reset()
 
     def reset(self):
-        self._historia = set()   # množiny id, na ktoré sme už odpovedali
-        self._cache = {}         # (funkcia, množina id) -> odpoveď (bráni spriemerovaniu šumu)
+        self._historia = set()   # mnoziny id, na ktore sme uz odpovedali
+        self._cache = {}         # rovnaky dotaz dostane rovnaku odpoved, inak by sa sum dal spriemerovat
 
     def query(self, funkcia, oddelenie=None, vek_od=None, vek_do=None):
         if funkcia == "plat":
-            raise QueryError("Priamy dotaz na plat je zakázaný.")
+            raise QueryError("Priamy dotaz na plat je zakazany.")
         if funkcia not in FUNKCIE:
-            raise QueryError("Nepovolená funkcia.")
+            raise QueryError("Nepovolena funkcia.")
         if oddelenie is not None and oddelenie not in ODDELENIA:
-            raise QueryError("Neplatné oddelenie.")
+            raise QueryError("Neplatne oddelenie.")
         vek_od, vek_do = _vek(vek_od), _vek(vek_do)
 
         podmienky, parametre = [], []
@@ -73,15 +69,15 @@ class AggregateAPI:
         ids = frozenset(r[0] for r in riadky)
         n = len(ids)
         if n < max(ZAKLADNA_MIN_SKUPINA, self._ochrana.min_skupina):
-            raise QueryError("Skupina je príliš malá.")
+            raise QueryError("Skupina je prilis mala.")
 
         kluc = (funkcia, ids)
         if kluc in self._cache:
             return self._cache[kluc]
         if self._ochrana.obmedzenie_podobnych:
-            for predchadzajuca in self._historia:
-                if predchadzajuca != ids and len(predchadzajuca ^ ids) < MIN_ROZDIEL_DOTAZOV:
-                    raise QueryError("Dotaz je príliš podobný predchádzajúcemu.")
+            for stara in self._historia:
+                if stara != ids and len(stara ^ ids) < MIN_ROZDIEL_DOTAZOV:
+                    raise QueryError("Dotaz je prilis podobny predchadzajucemu.")
 
         if funkcia == "count":
             hodnota = n
@@ -90,7 +86,7 @@ class AggregateAPI:
             hodnota = sucet if funkcia == "sum" else sucet / n
             amplituda = self._ochrana.sum_noise if funkcia == "sum" else self._ochrana.sum_noise / n
             if amplituda:
-                hodnota += _rng.uniform(-amplituda, amplituda)
+                hodnota += random.uniform(-amplituda, amplituda)
             z = self._ochrana.zaokruhlenie
             if z:
                 hodnota = round(hodnota / z) * z

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <title>Krokodili ustav</title>
+  <style>
+    body { margin: 0; font-family: Georgia, serif; background: #0f2a1d; color: #d8e8dc; line-height: 1.5; }
+    header { background: #0a1f15; padding: 16px 24px; border-bottom: 2px solid #2f6b47; }
+    h1 { margin: 0; font-size: 22px; color: #8fd19e; }
+    main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    h2 { color: #8fd19e; margin-top: 40px; }
+    img { width: 100%; max-height: 260px; object-fit: cover; border: 1px solid #2f6b47; }
+    input, select, button { background: #173d2a; color: #d8e8dc; border: 1px solid #2f6b47; padding: 6px 10px; font: inherit; }
+    button { background: #2f6b47; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #2f6b47; }
+    pre { background: #0a1f15; padding: 12px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header><h1>Krokodili ustav</h1></header>
+  <main>
+
+    <img src="/krokodil.jpg" alt="Krokodil">
+
+    <h2>Krokodily</h2>
+    <input id="hladat" placeholder="meno alebo druh">
+    <button onclick="nacitajKrokodily()">Hladat</button>
+    <table id="tabulka"></table>
+
+    <h2>Statistiky zamestnancov</h2>
+    <p>Povolene su len agregacie. Priamy dotaz na plat je zakazany.</p>
+    <select id="funkcia">
+      <option value="count">Pocet</option>
+      <option value="avg">Priemerny plat</option>
+      <option value="sum">Sucet platov</option>
+      <option value="plat">Plat (zakazane)</option>
+    </select>
+    <select id="oddelenie">
+      <option value="">vsetky oddelenia</option>
+      <option>Veterina</option>
+      <option>Osetrovatelia</option>
+      <option>Vyskum</option>
+      <option>Administrativa</option>
+    </select>
+    vek od <input id="vek_od" size="3"> do <input id="vek_do" size="3">
+    <select id="rezim">
+      <option value="bez">Bez ochrany</option>
+      <option value="plna">S ochranou</option>
+    </select>
+    <button onclick="spytajSa()">Spytat sa</button>
+    <p id="odpoved"></p>
+
+    <h2>Simulacia utoku</h2>
+    <p>Utocnik pozna oddelenie a vek ciela. Polozi styri povolene dotazy a z ich rozdielu vypocita plat jednej osoby.</p>
+    <button onclick="spustiUtok()">Spustit utok</button>
+    <div id="utok"></div>
+
+  </main>
+
+  <script>
+    async function nacitajKrokodily() {
+      const q = document.getElementById("hladat").value;
+      const riadky = await (await fetch("/api/krokodily?q=" + encodeURIComponent(q))).json();
+      const tabulka = document.getElementById("tabulka");
+      tabulka.innerHTML = "<tr><th>Meno</th><th>Druh</th><th>Vek</th><th>Dlzka (m)</th><th>Vaha (kg)</th><th>Vybeh</th></tr>";
+      for (const r of riadky) {
+        const tr = tabulka.insertRow();
+        for (const bunka of r) tr.insertCell().textContent = bunka;
+      }
+    }
+
+    async function spytajSa() {
+      const params = new URLSearchParams();
+      for (const id of ["funkcia", "oddelenie", "vek_od", "vek_do", "rezim"]) {
+        params.set(id, document.getElementById(id).value);
+      }
+      const data = await (await fetch("/api/statistiky?" + params)).json();
+      document.getElementById("odpoved").textContent =
+        data.chyba ? "Zamietnute: " + data.chyba : "Vysledok: " + data.vysledok;
+    }
+
+    async function spustiUtok() {
+      const experiment = await (await fetch("/api/utok")).json();
+      let text = "";
+      for (const e of experiment) {
+        text += "=== " + e.nazov + " ===\n";
+        for (const k of e.kroky) {
+          text += "  " + k.popis + "\n      -> " + (k.chyba ? "ZAMIETNUTE: " + k.chyba : k.odpoved) + "\n";
+        }
+        if (e.odhad !== null) {
+          text += "  Vypocitany plat: " + Math.round(e.odhad) + " EUR (skutocny: " + e.skutocny + " EUR)\n";
+        }
+        text += "  " + e.verdikt + "\n\n";
+      }
+      document.getElementById("utok").innerHTML = "<pre></pre>";
+      document.querySelector("#utok pre").textContent = text;
+    }
+
+    nacitajKrokodily();
+  </script>
+</body>
+</html>
