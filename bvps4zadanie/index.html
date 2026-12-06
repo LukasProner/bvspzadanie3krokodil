@@ -24,8 +24,6 @@
     <img src="/krokodil.jpg" alt="Krokodil">
 
     <h2>Krokodily</h2>
-    <input id="hladat" placeholder="meno alebo druh">
-    <button onclick="nacitajKrokodily()">Hladat</button>
     <table id="tabulka"></table>
 
     <h2>Statistiky zamestnancov</h2>
@@ -59,9 +57,8 @@
   </main>
 
   <script>
-    async function nacitajKrokodily() {
-      const q = document.getElementById("hladat").value;
-      const riadky = await (await fetch("/api/krokodily?q=" + encodeURIComponent(q))).json();
+    async function nacitajZoznamKrokodilov() {
+      const riadky = await (await fetch("/api/krokodily")).json();
       const tabulka = document.getElementById("tabulka");
       tabulka.innerHTML = "<tr><th>Meno</th><th>Druh</th><th>Vek</th><th>Dlzka (m)</th><th>Vaha (kg)</th><th>Vybeh</th></tr>";
       for (const r of riadky) {
@@ -97,7 +94,7 @@
       document.querySelector("#utok pre").textContent = text;
     }
 
-    nacitajKrokodily();
+    nacitajZoznamKrokodilov();
   </script>
 </body>
 </html>

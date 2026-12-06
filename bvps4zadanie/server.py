@@ -1,85 +1,71 @@
-"""Jednoduchy server. Stranka je v index.html, tu su len data (JSON).
-
-Spustenie:  python server.py   ->   http://127.0.0.1:8000
-"""
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
-
-from api import AggregateAPI, Ochrana, PLNA_OCHRANA, QueryError
+import math
+from api import AggregateAPI, Defense, FULL_DEFENSE, QueryError
 from attack import spusti_experiment
 from db import vytvor_db
-
 HOST, PORT = "127.0.0.1", 8000
 FOLDER = Path(__file__).parent
-
-conn = vytvor_db()
-apis = {
-    "bez": AggregateAPI(conn, Ochrana()),
-    "plna": AggregateAPI(conn, PLNA_OCHRANA),
+conn=vytvor_db()
+apis={
+    "bez":AggregateAPI(conn,Defense()),
+    "plna": AggregateAPI(conn,FULL_DEFENSE),
 }
-
-
-def krokodily(q):
-    hladany = "%" + q.get("q", [""])[0] + "%"
+def krokodily():
     return conn.execute(
         "SELECT meno, druh, vek, dlzka_m, vaha_kg, vybeh FROM krokodily "
-        "WHERE meno LIKE ? OR druh LIKE ? ORDER BY meno",
-        (hladany, hladany),
+        "ORDER BY meno LIMIT 14"
     ).fetchall()
-
-
-def cislo(text):
+def numerous(text):
     return int(text) if text.isdigit() else None
-
-
 def statistiky(q):
-    api = apis.get(q.get("rezim", ["bez"])[0], apis["bez"])
+    api=apis.get(q.get("rezim",["bez"])[0], apis["bez"])
     try:
-        vysledok = api.query(
-            q.get("funkcia", [""])[0],
-            q.get("oddelenie", [""])[0] or None,
-            cislo(q.get("vek_od", [""])[0]),
-            cislo(q.get("vek_do", [""])[0]),
+        vysledok=api.query(
+            q.get("funkcia",[""])[0],
+            q.get("oddelenie",[""])[0] or None,
+            numerous(q.get("vek_od",[""])[0]),
+            numerous(q.get("vek_do",[""])[0]),
         )
-        return {"vysledok": vysledok}
+        return{"vysledok":vysledok}
     except QueryError as chyba:
-        return {"chyba": str(chyba)}
+        return{"chyba":str(chyba)}
 
 
 def utok():
     return [
         {
-            "nazov": nazov,
-            "kroky": [{"popis": p, "odpoved": o, "chyba": c} for p, o, c in v.kroky],
-            "odhad": v.odhad,
-            "skutocny": v.skutocny,
-            "verdikt": v.verdikt,
+            "nazov":nazov,
+            "kroky":[{"popis":p,"odpoved":o,"chyba":c}for p,o,c in v.kroky],
+            "odhad":v.odhad,
+            "skutocny":v.skutocny,
+            "verdikt":v.verdikt,
         }
-        for nazov, v in spusti_experiment()
+        for nazov,v in spusti_experiment()
     ]
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        url = urlparse(self.path)
-        q = parse_qs(url.query)
-        if url.path == "/":
+        url=urlparse(self.path)
+        q =parse_qs(url.query)
+        if url.path=="/":
             self.posli((FOLDER / "index.html").read_bytes(), "text/html; charset=utf-8")
-        elif url.path == "/krokodil.jpg":
+        elif url.path=="/krokodil.jpg":
             self.posli((FOLDER / "krokodil.jpg").read_bytes(), "image/jpeg")
-        elif url.path == "/api/krokodily":
-            self.posli_json(krokodily(q))
-        elif url.path == "/api/statistiky":
+        elif url.path=="/api/krokodily":
+            self.posli_json(krokodily())
+        elif url.path=="/api/statistiky":
             self.posli_json(statistiky(q))
-        elif url.path == "/api/utok":
+        elif url.path=="/api/utok":
             self.posli_json(utok())
         else:
-            self.posli(b"Nenajdene", "text/plain", 404)
+            self.posli(b"Nenajdene","text/plain",404)
 
     def posli_json(self, data):
-        self.posli(json.dumps(data).encode(), "application/json")
+        self.posli(json.dumps(data).encode(),"application/json")
 
     def posli(self, telo, typ, kod=200):
         self.send_response(kod)
@@ -90,5 +76,125 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Server bezi na http://{HOST}:{PORT}")
+    print(f"http://{HOST}:{PORT}")
     HTTPServer((HOST, PORT), Handler).serve_forever()
+
+
+
+
+
+
+
+
+
+def obvod_elipsy(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+
+def obvod_elipsy(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+def obvod_elipsy(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+
+def obvod_elipsy1(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+def obvod_elipsy2(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+
+
+
+   
+def obvod_elipsy3(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+
+
+
+
+
+
+def obvod_elipsy4(a: float, b: float, kroky: int = 1000) -> float:
+    e2 = 1.0 - (b * b) / (a * a)
+    h = (math.pi / 2.0) / kroky
+    suma = math.sqrt(1.0 - e2 * math.sin(0.0) ** 2) + math.sqrt(
+        1.0 - e2 * math.sin(math.pi / 2.0) ** 2
+    )
+
+    for i in range(1, kroky):
+        x = i * h
+        vaha = 4.0 if i % 2 == 1 else 2.0
+        suma += vaha * math.sqrt(1.0 - e2 * math.sin(x) ** 2)
+
+    return 4.0 * a * (h / 3.0) * suma
+
+

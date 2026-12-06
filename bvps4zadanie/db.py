@@ -1,12 +1,7 @@
-"""Databaza krokodilieho ustavu. Data su zapisane pevne nizsie, nic sa negeneruje."""
 import sqlite3
 
 ODDELENIA = ("Veterina", "Osetrovatelia", "Vyskum", "Administrativa")
 
-# Ciel utoku: najstarsi zamestnanec oddelenia Vyskum (ostatni maju najviac 56 rokov).
-CIEL = {"meno": "Ing. Viliam Gator", "oddelenie": "Vyskum", "vek": 63, "plat": 4200}
-
-# (id, meno, oddelenie, vek, plat)
 ZAMESTNANCI = [
     (1, "Peter Novak", "Veterina", 45, 4100),
     (2, "Jana Kovacova", "Veterina", 38, 3900),
@@ -32,7 +27,7 @@ ZAMESTNANCI = [
     (22, "Monika Lukacova", "Vyskum", 47, 3800),
     (23, "Filip Danko", "Vyskum", 35, 3500),
     (24, "Alena Cernakova", "Vyskum", 56, 4000),
-    (25, CIEL["meno"], CIEL["oddelenie"], CIEL["vek"], CIEL["plat"]),
+    (25, "Marek", "Vyskum", 100, 4500),
     (26, "Beata Sykorova", "Administrativa", 40, 2300),
     (27, "Marek Jurik", "Administrativa", 28, 2000),
     (28, "Helena Fialova", "Administrativa", 53, 2600),
@@ -42,7 +37,6 @@ ZAMESTNANCI = [
     (32, "Ivana Molnarova", "Administrativa", 58, 2700),
 ]
 
-# (id, meno, druh, vek, dlzka_m, vaha_kg, vybeh)
 KROKODILY = [
     (1, "Gustav", "Krokodil nilsky", 55, 5.2, 750, "Nilsky breh"),
     (2, "Sobek", "Krokodil nilsky", 32, 4.1, 420, "Nilsky breh"),
@@ -78,6 +72,5 @@ def vytvor_db():
     return conn
 
 
-def skutocny_plat_ciela(conn):
-    """Iba na porovnanie s odhadom utocnika."""
-    return conn.execute("SELECT plat FROM zamestnanci WHERE meno = ?", (CIEL["meno"],)).fetchone()[0]
+def skutocny_plat_zamestnanca(conn, meno):
+    return conn.execute("SELECT plat FROM zamestnanci WHERE meno = ?", (meno,)).fetchone()[0]
